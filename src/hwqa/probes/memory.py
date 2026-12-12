@@ -275,6 +275,11 @@ def collect_memory_topology(
     include_dimms: bool = True,
 ) -> EvidenceBundle:
     """Collect OS memory usage, hardware/SMBIOS slot layout, and upgradeability math."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_memory
+
+        return collect_macos_memory(broker, elevation, include_dimms=include_dimms)
+
     caps_bundle = collect_capabilities(broker, elevation)
     caps_data = caps_bundle.structured_data
     virt = str(caps_data.get("virtualization") or "none")

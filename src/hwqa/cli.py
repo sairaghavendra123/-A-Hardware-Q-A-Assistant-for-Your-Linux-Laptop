@@ -17,6 +17,7 @@ from rich.table import Table
 from hwqa.agent.llm_client import (
     GeminiClient,
     LLMClient,
+    LocalAnalyzerClient,
     MockReplayClient,
     OllamaClient,
     OpenAICompatClient,
@@ -25,6 +26,7 @@ from hwqa.agent.loop import AgentTurnResult, HardwareAgent
 from hwqa.agent.session import HardwareSessionState
 from hwqa.agent.tools import HardwareToolRegistry
 from hwqa.backend.live_linux import LiveLinuxBackend
+from hwqa.backend.live_macos import LiveMacOSBackend
 from hwqa.backend.protocol import SystemBackend
 from hwqa.backend.snapshot import SnapshotReplayBackend
 from hwqa.config import ElevationPolicy, LLMConfig, PrivacyMode, RuntimeConfig
@@ -37,12 +39,14 @@ from hwqa.security.redactor import PrivacyRedactor
 def build_backend(config: RuntimeConfig) -> SystemBackend:
     if config.snapshot_dir is not None:
         return SnapshotReplayBackend(config.snapshot_dir)
+    if sys.platform == "darwin":
+        return LiveMacOSBackend()
     return LiveLinuxBackend(enable_landlock=True)
 
 
 def build_llm_client(config: RuntimeConfig) -> LLMClient:
-    if config.llm.provider in {"mock", "none"}:
-        return MockReplayClient()
+    if config.llm.provider in {"local_analyzer", "mock", "none"}:
+        return LocalAnalyzerClient()
     if config.llm.provider == "ollama":
         return OllamaClient(config.llm, config.privacy_mode)
     if config.llm.provider == "gemini":
@@ -228,7 +232,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--json", action="store_true", dest="json_out", help="Emit structured JSON output.")
     parser.add_argument("--inspect-json", action="store_true", help="Dump full zero-LLM hardware snapshot JSON.")
     parser.add_argument("--snapshot", type=Path, help="Replay a Virtual Laptop snapshot directory instead of live /proc & /sys.")
-    parser.add_argument("--llm", choices=("ollama", "openai_compat", "gemini", "mock", "none"), default="ollama")
+    parser.add_argument("--llm", choices=("local_analyzer", "ollama", "openai_compat", "gemini", "mock", "none"), default=None)
     parser.add_argument("--no-llm", action="store_true", help="Alias for --llm mock (deterministic offline Q&A).")
     parser.add_argument("--model", type=str, default="qwen2.5:7b")
     parser.add_argument("--base-url", type=str, default="http://127.0.0.1:11434")
@@ -249,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     console = Console(stderr=args.json_out or args.inspect_json)
 
-    provider = "mock" if args.no_llm else args.llm
+    provider = "mock" if args.no_llm else (args.llm or ("local_analyzer" if args.ui else "ollama"))
     priv_mode = PrivacyMode.REMOTE_REDACTED if args.allow_remote else PrivacyMode.LOCAL_STRICT
     effective_base_url = (
         GeminiClient.DEFAULT_BASE_URL
@@ -289,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         console.print(
             Panel.fit(
                 f"Launching [bold]hwqa Studio[/bold] at [cyan]http://{args.host}:{args.port}[/cyan]\n"
-                f"Profile: [cyan]{args.snapshot or 'live-linux'}[/cyan] | LLM: [cyan]{config.llm.provider} ({config.llm.model})[/cyan] | Privacy: [green]{config.privacy_mode.value}[/green]",
+                f"Profile: [cyan]{args.snapshot or ('live-macos' if sys.platform == 'darwin' else 'live-linux')}[/cyan] | LLM: [cyan]{config.llm.provider} ({config.llm.model})[/cyan] | Privacy: [green]{config.privacy_mode.value}[/green]",
                 title="Web Studio",
             )
         )

@@ -171,6 +171,9 @@ class HardwareToolRegistry:
 
     def clear_cache(self) -> None:
         self._cache.clear()
+        clear_fn = getattr(self._broker.backend, "clear_probe_cache", None)
+        if callable(clear_fn):
+            clear_fn()
 
     def openai_tool_schemas(self) -> list[dict[str, Any]]:
         """Export OpenAI/Ollama-compatible tool JSON schemas."""

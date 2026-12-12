@@ -29,7 +29,11 @@ class MemoryTopology(BaseModel):
 
     os_usable_bytes: int | None = None
     os_available_bytes: int | None = None
+    os_active_bytes: int | None = None
+    os_wired_bytes: int | None = None
+    os_compressed_bytes: int | None = None
     swap_total_bytes: int | None = None
+    swap_used_bytes: int | None = None
     physical_installed_bytes: int | None = None
     reserved_hardware_bytes: int | None = None
     board_max_capacity_bytes: int | None = None
@@ -73,6 +77,9 @@ class CpuTopology(BaseModel):
     l3_bytes: int | None = None
     flags: list[str] = Field(default_factory=list)
     cgroup_cpu_quota_cores: float | None = None
+    load_avg_1m: float | None = None
+    load_avg_5m: float | None = None
+    load_avg_15m: float | None = None
     vulnerabilities: dict[str, str] = Field(default_factory=dict)
 
 
@@ -163,8 +170,10 @@ class BatteryInfo(BaseModel):
     design_capacity_uwh: int | None = None
     full_charge_capacity_uwh: int | None = None
     health_pct: float | None = None
+    charge_pct: float | None = None
     cycle_count: int | None = None
     power_now_uw: int | None = None
+    time_remaining_min: int | None = None
 
 
 class ThermalReading(BaseModel):

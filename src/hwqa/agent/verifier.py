@@ -58,7 +58,11 @@ class SymbolicVerifier:
                 for key in (
                     "os_usable_bytes",
                     "os_available_bytes",
+                    "os_active_bytes",
+                    "os_wired_bytes",
+                    "os_compressed_bytes",
                     "swap_total_bytes",
+                    "swap_used_bytes",
                     "physical_installed_bytes",
                     "reserved_hardware_bytes",
                     "board_max_capacity_bytes",

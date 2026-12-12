@@ -27,7 +27,7 @@ class ElevationPolicy(str, Enum):
 class LLMConfig(BaseModel):
     """Configuration for the inference backend."""
 
-    provider: Literal["ollama", "openai_compat", "gemini", "mock", "none"] = "ollama"
+    provider: Literal["ollama", "openai_compat", "gemini", "local_analyzer", "mock", "none"] = "ollama"
     base_url: str = "http://127.0.0.1:11434"
     model: str = "qwen2.5:7b"
     api_key: str | None = None

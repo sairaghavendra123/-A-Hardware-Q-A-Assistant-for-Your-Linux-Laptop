@@ -231,6 +231,13 @@ def collect_storage_devices(
     include_health: bool = False,
 ) -> EvidenceBundle:
     """Collect block devices, NVMe/SATA media classification, PCIe link speeds, and mount lineage."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_storage
+
+        return collect_macos_storage(
+            broker, elevation, device_filter=device_filter, include_health=include_health
+        )
+
     caps_data = collect_capabilities(broker, elevation).structured_data
     is_virt = str(caps_data.get("virtualization") or "none") not in {"", "none"}
 

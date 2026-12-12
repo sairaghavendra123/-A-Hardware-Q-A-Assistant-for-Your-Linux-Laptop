@@ -64,6 +64,13 @@ def collect_pci_and_gpu(
     wake_sleeping_dgpu: bool = False,
 ) -> EvidenceBundle:
     """Collect PCIe devices and GPUs, pairing current/max link speeds and preserving D3cold."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_pci_gpu
+
+        return collect_macos_pci_gpu(
+            broker, device_class=device_class, wake_sleeping_dgpu=wake_sleeping_dgpu
+        )
+
     sources: list[str] = []
     warnings: list[str] = []
     pci_devices: list[PciDevice] = []

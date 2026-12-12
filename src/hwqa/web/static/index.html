@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,6 +9,7 @@
 </head>
 <body>
   <div class="ambient-wash" aria-hidden="true"></div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
   <div class="app-shell">
     <header class="topbar">
@@ -22,20 +23,26 @@
         </div>
         <div class="brand-copy">
           <div class="brand-title">hwqa <span class="brand-badge">Studio</span></div>
-          <div class="brand-sub">Zero-Shell Hardware Intelligence</div>
+          <div class="brand-sub">Live Hardware Intelligence &amp; Telemetry</div>
         </div>
       </div>
 
       <div class="topbar-controls">
+        <button id="liveToggleBtn" class="live-pill live-on" type="button" title="Toggle 3s live telemetry stream">
+          <span class="pulse-ring"></span>
+          <span id="liveToggleText">LIVE · 3s</span>
+        </button>
+
         <div class="pill-control">
-          <span class="pill-label">Profile</span>
+          <span class="pill-label">Target</span>
           <select id="profileSelect" class="pill-select" aria-label="Target Profile"></select>
         </div>
 
         <div class="pill-control">
           <span class="pill-label">Engine</span>
           <select id="providerSelect" class="pill-select" aria-label="LLM Engine">
-            <option value="mock">Mock Replay (Offline)</option>
+            <option value="local_analyzer">Local Analyzer (Real Data)</option>
+            <option value="mock">Offline Replay (Deterministic)</option>
             <option value="ollama">Ollama (Local)</option>
             <option value="openai_compat">OpenAI-Compat (Local)</option>
             <option value="gemini">Gemini 3.8 Flash (Remote)</option>
@@ -48,22 +55,31 @@
         </div>
 
         <div class="action-cluster">
-          <button id="refreshBtn" class="icon-btn" title="Refresh hardware snapshot">
+          <button id="themeToggleBtn" class="icon-btn icon-only" type="button" title="Toggle Light / Dark theme" aria-label="Toggle Light or Dark theme">
+            <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg id="themeIconMoon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
+            </svg>
+          </button>
+          <button id="refreshBtn" class="icon-btn" type="button" title="Refresh hardware snapshot">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
             <span>Refresh</span>
           </button>
-          <button id="exportBtn" class="icon-btn" title="Export Markdown report">
+          <button id="exportBtn" class="icon-btn" type="button" title="Export Markdown report">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
             <span>Export</span>
           </button>
-          <button id="settingsBtn" class="btn-solid">Engine &amp; Key</button>
+          <button id="settingsBtn" class="btn-solid" type="button">Engine &amp; Key</button>
         </div>
       </div>
     </header>
 
     <main class="workspace">
       <aside class="telemetry-rail" aria-label="Hardware Telemetry Inspector">
-        <section id="identityCard" class="hw-card identity-card">
+        <section id="identityCard" class="hw-card identity-card reveal-card" style="--stagger: 0">
           <div class="card-top">
             <span class="eyebrow">SYSTEM IDENTITY</span>
             <span id="archBadge" class="soft-mono">--</span>
@@ -73,9 +89,9 @@
           <div id="systemBadges" class="chip-wrap"></div>
         </section>
 
-        <section class="hw-card interactive-card" data-prompt="Can I add more RAM, and how much?">
+        <section class="hw-card interactive-card reveal-card" style="--stagger: 1" data-prompt="Can I add more RAM, and how much?">
           <div class="card-top">
-            <span class="eyebrow">MEMORY &amp; SLOTS</span>
+            <span class="eyebrow">MEMORY &amp; PRESSURE</span>
             <span id="memVerdict" class="verdict-pill">--</span>
           </div>
           <div class="mem-ring-row">
@@ -83,24 +99,33 @@
               <circle class="ring-track" cx="22" cy="22" r="18"></circle>
               <circle id="memRingArc" class="ring-arc" cx="22" cy="22" r="18"></circle>
             </svg>
-            <div>
+            <div class="ring-meta">
               <div id="memSummary" class="metric-lg">--</div>
               <div id="memSubtext" class="metric-caption">--</div>
             </div>
           </div>
+          <div class="meter-track" aria-hidden="true">
+            <div id="memBarFill" class="meter-fill"></div>
+          </div>
           <div id="memSlotsGrid" class="slots-grid"></div>
         </section>
 
-        <section class="hw-card interactive-card" data-prompt="What CPU, cores, and caches do I have?">
+        <section class="hw-card interactive-card reveal-card" style="--stagger: 2" data-prompt="What CPU, cores, and caches do I have?">
           <div class="card-top">
-            <span class="eyebrow">PROCESSOR</span>
+            <span class="eyebrow">PROCESSOR &amp; LOAD</span>
             <span id="cpuCoreRatio" class="soft-mono">--</span>
           </div>
-          <div id="cpuModel" class="metric-md">--</div>
+          <div class="cpu-head-row">
+            <div id="cpuModel" class="metric-md">--</div>
+            <span id="cpuLoadBadge" class="load-pill hidden">--</span>
+          </div>
+          <div id="cpuSparkWrap" class="spark-wrap hidden" aria-hidden="true">
+            <svg id="cpuSparkline" class="spark-svg" viewBox="0 0 220 34" preserveAspectRatio="none"></svg>
+          </div>
           <div id="cpuTags" class="chip-wrap"></div>
         </section>
 
-        <section class="hw-card interactive-card" data-prompt="Is my root partition on an NVMe SSD and is it encrypted?">
+        <section class="hw-card interactive-card reveal-card" style="--stagger: 3" data-prompt="Is my root partition on an NVMe SSD and is it encrypted?">
           <div class="card-top">
             <span class="eyebrow">STORAGE &amp; LINEAGE</span>
             <span id="storageBadge" class="soft-mono">--</span>
@@ -109,15 +134,15 @@
           <div id="lineageBox" class="lineage-strip"></div>
         </section>
 
-        <section class="hw-card interactive-card" data-prompt="What GPUs and PCIe devices do I have?">
+        <section class="hw-card interactive-card reveal-card" style="--stagger: 4" data-prompt="What GPUs and display hardware do I have?">
           <div class="card-top">
-            <span class="eyebrow">GRAPHICS &amp; PCIE</span>
+            <span class="eyebrow">GRAPHICS &amp; DISPLAY</span>
             <span id="gpuCountBadge" class="soft-mono">--</span>
           </div>
           <div id="gpuList" class="stack-col"></div>
         </section>
 
-        <section class="hw-card interactive-card" data-prompt="Check battery health, CPU temperatures, and network interfaces.">
+        <section class="hw-card interactive-card reveal-card" style="--stagger: 5" data-prompt="Check battery health, power draw, and network interfaces right now.">
           <div class="card-top">
             <span class="eyebrow">POWER, THERMALS &amp; NET</span>
             <span id="thermalBadge" class="soft-mono">--</span>
@@ -129,6 +154,7 @@
       <section class="workbench">
         <div class="subnav-wrap">
           <nav class="segmented-tabs" role="tablist">
+            <div id="tabGlider" class="tab-glider" aria-hidden="true"></div>
             <button class="seg-btn active" data-tab="chatTab" role="tab" aria-selected="true">Q&amp;A Studio</button>
             <button class="seg-btn" data-tab="evidenceTab" role="tab" aria-selected="false">
               Evidence Ledger <span id="evidenceCount" class="seg-count">0</span>
@@ -142,18 +168,22 @@
           <div id="chatMessages" class="chat-scroll">
             <div class="chat-container">
               <div class="hero-card">
-                <div class="hero-kicker">VERIFIED LOCAL DIAGNOSTICS</div>
-                <h1>Ask anything about your Linux hardware</h1>
-                <p>
-                  Backed by zero-shell read-only probes, privilege-separated SMBIOS inspection, and a symbolic
-                  unit-algebraic verifier that blocks guessed specs. Click any card on the left or start below.
+                <div class="hero-kicker-row">
+                  <span class="hero-kicker">VERIFIED REAL-TIME DIAGNOSTICS</span>
+                  <span id="hostModeBadge" class="host-pill">Detecting host...</span>
+                </div>
+                <h1 id="heroTitle">Ask anything about your machine's hardware</h1>
+                <p id="heroDesc">
+                  Backed by zero-shell read-only system probes, live telemetry polling, and a symbolic
+                  unit-algebraic verifier that blocks guessed specs. Click any card on the left or ask below.
                 </p>
                 <div class="prompt-pills">
-                  <button class="chip-btn" data-q="Can I add more RAM, and how much?">Can I add more RAM, and how much?</button>
-                  <button class="chip-btn" data-q="Is my root partition on an NVMe SSD?">Is my root partition on an NVMe SSD?</button>
-                  <button class="chip-btn" data-q="And what about the GPU?">And what about the GPU?</button>
-                  <button class="chip-btn" data-q="Will a double-sided M.2 2280 SSD physically fit inside my slot?">Will a double-sided M.2 2280 fit?</button>
-                  <button class="chip-btn" data-q="Check battery health and temperatures right now.">Battery &amp; thermals right now</button>
+                  <button class="chip-btn" data-q="Give me a full overview of my machine">Full machine overview</button>
+                  <button class="chip-btn" data-q="Can I add more RAM, and how much?">Can I add more RAM?</button>
+                  <button class="chip-btn" data-q="Is my root partition on an NVMe SSD and encrypted?">Storage &amp; encryption</button>
+                  <button class="chip-btn" data-q="And what about the GPU?">GPU &amp; shared memory</button>
+                  <button class="chip-btn" data-q="Check battery health, power draw, and network interfaces right now.">Battery &amp; network now</button>
+                  <button class="chip-btn" data-q="Will a double-sided M.2 2280 SSD physically fit inside my slot?">Unobservable clearance test</button>
                 </div>
               </div>
               <div id="threadAnchor" class="thread-list"></div>
@@ -166,8 +196,8 @@
               <p id="elevationReason"></p>
             </div>
             <div class="elevation-actions">
-              <button id="elevAllowBtn" class="btn-solid">Allow Scoped Probe &amp; Retry</button>
-              <button id="elevDismissBtn" class="btn-outline">Stay Tier-0 Only</button>
+              <button id="elevAllowBtn" class="btn-solid" type="button">Allow Scoped Probe &amp; Retry</button>
+              <button id="elevDismissBtn" class="btn-outline" type="button">Stay Tier-0 Only</button>
             </div>
           </div>
 
@@ -177,7 +207,7 @@
                 id="chatInput"
                 type="text"
                 autocomplete="off"
-                placeholder="Ask about RAM upgrade limits, NVMe PCIe lanes, LUKS lineage, D3cold GPU, or battery cycles..."
+                placeholder="Ask about RAM, CPU cores, NVMe SSD, FileVault/LUKS, GPU, battery health, or Wi-Fi..."
                 required
               >
               <button id="sendBtn" type="submit" class="send-btn" aria-label="Send question">
@@ -225,7 +255,7 @@
               </div>
               <div class="surface-card">
                 <h3>Epistemic Unobservability Registry</h3>
-                <p class="muted">Physical and firmware properties Linux software cannot reliably observe from userspace.</p>
+                <p class="muted">Physical and firmware properties OS software cannot reliably observe from userspace.</p>
                 <div id="unobservableList" class="stack-col"></div>
               </div>
             </div>
@@ -239,7 +269,7 @@
                 <h3>Virtual Laptop &amp; Adversarial Evaluation Suite</h3>
                 <p class="muted">Validates RAM slot math, soldered LPDDR blocks, D3cold protection, ARM64 Device Tree, Alpine sysfs, and abstentions.</p>
               </div>
-              <button id="runEvalBtn" class="btn-solid">Run 8-Case Suite</button>
+              <button id="runEvalBtn" class="btn-solid" type="button">Run 8-Case Suite</button>
             </div>
             <div id="evalSummary" class="eval-banner hidden"></div>
             <div id="evalResults" class="eval-grid"></div>
@@ -259,7 +289,8 @@
         <label class="field">
           <span>LLM Provider</span>
           <select id="modalProvider" class="field-input">
-            <option value="mock">mock (Offline deterministic demo)</option>
+            <option value="local_analyzer">local_analyzer (Real-data grounded synthesis)</option>
+            <option value="mock">mock (Deterministic replay alias)</option>
             <option value="ollama">ollama (Local 127.0.0.1:11434)</option>
             <option value="openai_compat">openai_compat (llama.cpp / vLLM / LM Studio)</option>
             <option value="gemini">gemini (Google Gemini API)</option>

@@ -209,6 +209,11 @@ def _enrich_sysfs_cpu_details(broker: CapabilityBroker, topo: CpuTopology, sourc
 
 def collect_cpu_and_cache(broker: CapabilityBroker, *, include_per_core_freq: bool = False) -> EvidenceBundle:
     """Probe CPU architecture, cores, caches, heterogeneous topology, and cgroup quotas."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_cpu
+
+        return collect_macos_cpu(broker, include_per_core_freq=include_per_core_freq)
+
     sources: list[str] = []
     topo: CpuTopology | None = None
 

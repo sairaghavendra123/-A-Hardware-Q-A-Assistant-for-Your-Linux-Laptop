@@ -119,6 +119,30 @@ class TestWebStudioUI(unittest.TestCase):
         ev_json = ev.json()
         self.assertEqual(ev_json["passed"], ev_json["total"])
 
+    def test_live_telemetry_endpoint_and_local_analyzer_provider(self) -> None:
+        live = self.client.get("/api/live")
+        self.assertEqual(live.status_code, 200)
+        ldata = live.json()
+        self.assertIn("memory", ldata)
+        self.assertIn("cpu", ldata)
+        self.assertIn("power_thermal", ldata)
+
+        sw = self.client.post(
+            "/api/config",
+            headers={"X-HWQA-Token": self.csrf},
+            json={"provider": "local_analyzer"},
+        )
+        self.assertEqual(sw.status_code, 200)
+        self.assertEqual(sw.json()["state"]["provider"], "local_analyzer")
+
+        chat = self.client.post(
+            "/api/chat",
+            headers={"X-HWQA-Token": self.csrf},
+            json={"message": "Give me a full overview of my machine"},
+        )
+        self.assertEqual(chat.status_code, 200)
+        self.assertTrue(chat.json()["verification_passed"])
+
 
 if __name__ == "__main__":
     unittest.main()

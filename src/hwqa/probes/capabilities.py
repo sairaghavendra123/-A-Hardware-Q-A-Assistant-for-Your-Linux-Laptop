@@ -79,6 +79,11 @@ def collect_capabilities(
     elevation: ElevationManager | None = None,
 ) -> EvidenceBundle:
     """Probe OS distro, kernel release, architecture, virtualization, lockdown, and tools."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_capabilities
+
+        return collect_macos_capabilities(broker, elevation)
+
     os_name = _detect_os_name(broker)
     kernel_release = (broker.read_text("/proc/sys/kernel/osrelease") or "").strip() or None
     arch = (broker.read_text("/proc/sys/kernel/arch") or "").strip() or None

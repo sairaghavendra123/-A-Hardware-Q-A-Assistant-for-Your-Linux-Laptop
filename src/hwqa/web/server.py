@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import os
 import secrets
+import sys
+import time
 from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
@@ -20,11 +22,18 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from hwqa.agent.llm_client import GeminiClient, LLMClient, MockReplayClient, OllamaClient, OpenAICompatClient
+from hwqa.agent.llm_client import (
+    GeminiClient,
+    LLMClient,
+    LocalAnalyzerClient,
+    OllamaClient,
+    OpenAICompatClient,
+)
 from hwqa.agent.loop import HardwareAgent
 from hwqa.agent.session import HardwareSessionState
 from hwqa.agent.tools import HardwareToolRegistry
 from hwqa.backend.live_linux import LiveLinuxBackend
+from hwqa.backend.live_macos import LiveMacOSBackend
 from hwqa.backend.protocol import SecurityBoundaryError, SystemBackend
 from hwqa.backend.snapshot import SnapshotReplayBackend
 from hwqa.config import ElevationPolicy, LLMConfig, PrivacyMode, RuntimeConfig
@@ -45,7 +54,7 @@ class ChatRequest(BaseModel):
 
 class ConfigUpdateRequest(BaseModel):
     profile: str | None = None
-    provider: Literal["mock", "ollama", "openai_compat", "gemini"] | None = None
+    provider: Literal["local_analyzer", "mock", "ollama", "openai_compat", "gemini"] | None = None
     model: str | None = None
     base_url: str | None = None
     api_key: str | None = None
@@ -75,14 +84,23 @@ class WebStudioState:
             return []
         return sorted(p.name for p in self.profiles_dir.iterdir() if p.is_dir())
 
+    def live_profile_name(self) -> str | None:
+        if sys.platform == "darwin":
+            return "live-macos"
+        if sys.platform.startswith("linux"):
+            return "live-linux"
+        return None
+
     def _build_backend(self) -> SystemBackend:
         if self.config.snapshot_dir is not None:
             return SnapshotReplayBackend(self.config.snapshot_dir)
+        if sys.platform == "darwin":
+            return LiveMacOSBackend()
         return LiveLinuxBackend(enable_landlock=True)
 
     def _build_llm(self) -> LLMClient:
-        if self.config.llm.provider in {"mock", "none"}:
-            return MockReplayClient()
+        if self.config.llm.provider in {"local_analyzer", "mock", "none"}:
+            return LocalAnalyzerClient()
         if self.config.llm.provider == "ollama":
             return OllamaClient(self.config.llm, self.config.privacy_mode)
         if self.config.llm.provider == "gemini":
@@ -114,17 +132,26 @@ class WebStudioState:
 
     def current_profile_name(self) -> str:
         if self.config.snapshot_dir is None:
-            return "live-linux"
+            return self.live_profile_name() or "live-host"
         return self.config.snapshot_dir.name
 
     def state_payload(self) -> dict[str, Any]:
         env_key_present = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
+        live_name = self.live_profile_name()
         return {
             "active_profile": self.current_profile_name(),
             "available_profiles": self.available_profiles(),
-            "is_live_linux_supported": self._build_backend().is_live_linux,
+            "is_live_linux_supported": sys.platform.startswith("linux"),
+            "is_live_host_supported": live_name is not None,
+            "live_profile_name": live_name,
+            "is_live_host": self.config.snapshot_dir is None,
+            "host_os": sys.platform,
             "provider": self.config.llm.provider,
-            "model": self.config.llm.model,
+            "model": (
+                "local-grounded"
+                if self.config.llm.provider in {"local_analyzer", "mock", "none"}
+                else self.config.llm.model
+            ),
             "base_url": self.config.llm.base_url,
             "allow_remote": self.config.llm.allow_remote,
             "privacy_mode": self.config.privacy_mode.value,
@@ -162,12 +189,19 @@ def create_app(
     profiles_dir: Path | None = None,
 ) -> FastAPI:
     """Create the hardened FastAPI application for hwqa's local UI."""
+    use_live_default = sys.platform == "darwin" or sys.platform.startswith("linux")
     cfg = initial_config or RuntimeConfig(
-        snapshot_dir=_DEFAULT_PROFILES_DIR / "thinkpad_dual_sodimm"
-        if (_DEFAULT_PROFILES_DIR / "thinkpad_dual_sodimm").is_dir()
-        else None,
+        snapshot_dir=(
+            None
+            if use_live_default
+            else (
+                _DEFAULT_PROFILES_DIR / "thinkpad_dual_sodimm"
+                if (_DEFAULT_PROFILES_DIR / "thinkpad_dual_sodimm").is_dir()
+                else None
+            )
+        ),
         elevation_policy=ElevationPolicy.AUTO,
-        llm=LLMConfig(provider="mock"),
+        llm=LLMConfig(provider="local_analyzer", model="local-grounded"),
     )
     studio = WebStudioState(cfg, profiles_dir=profiles_dir)
 
@@ -212,6 +246,23 @@ def create_app(
             }
             return JSONResponse(payload)
 
+    @app.get("/api/live")
+    def live_telemetry() -> JSONResponse:
+        with studio.lock:
+            mem_b, _, _ = studio.tools.invoke("inspect_memory_topology", {"include_dimms": True}, force_refresh=True)
+            cpu_b, _, _ = studio.tools.invoke("inspect_cpu_and_cache", {"include_per_core_freq": True}, force_refresh=True)
+            pwr_b, _, _ = studio.tools.invoke("inspect_power_and_thermals", {}, force_refresh=True)
+            return JSONResponse(
+                {
+                    "ts": time.time(),
+                    "profile": studio.current_profile_name(),
+                    "is_live": studio.config.snapshot_dir is None,
+                    "memory": mem_b.structured_data,
+                    "cpu": cpu_b.structured_data,
+                    "power_thermal": pwr_b.structured_data,
+                }
+            )
+
     @app.post("/api/chat")
     def chat(
         body: ChatRequest,
@@ -253,8 +304,14 @@ def create_app(
         with studio.lock:
             new_cfg = studio.config.model_copy(deep=True)
             if body.profile is not None:
-                if body.profile == "live-linux":
+                live_name = studio.live_profile_name()
+                if live_name and body.profile == live_name:
                     new_cfg.snapshot_dir = None
+                elif body.profile in {"live-linux", "live-macos"}:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Profile {body.profile!r} is not available on host OS {sys.platform!r}",
+                    )
                 else:
                     allowed = set(studio.available_profiles())
                     if body.profile not in allowed:

@@ -15,6 +15,11 @@ def collect_platform_and_firmware(
     elevation: ElevationManager | None = None,
 ) -> EvidenceBundle:
     """Collect motherboard, BIOS/UEFI, TPM, chassis, Device Tree, and virtualization state."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_platform
+
+        return collect_macos_platform(broker, elevation)
+
     caps = collect_capabilities(broker, elevation).structured_data
     virt = caps.get("virtualization")
     is_virt = bool(virt and virt != "none")

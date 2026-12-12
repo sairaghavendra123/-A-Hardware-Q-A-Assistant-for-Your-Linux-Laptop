@@ -12,6 +12,11 @@ from hwqa.types.hardware import NetworkAdapter
 
 def collect_network_hardware(broker: CapabilityBroker) -> EvidenceBundle:
     """Collect Ethernet and Wi-Fi adapters with MAC addresses tagged sensitive."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_network
+
+        return collect_macos_network(broker)
+
     sources: list[str] = []
     adapters: list[NetworkAdapter] = []
 

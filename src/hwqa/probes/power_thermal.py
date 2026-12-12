@@ -20,6 +20,11 @@ def _read_int(broker: CapabilityBroker, path: str) -> int | None:
 
 def collect_power_and_thermals(broker: CapabilityBroker) -> EvidenceBundle:
     """Read battery design vs full-charge health, cycle count, and hwmon/thermal temperatures."""
+    if getattr(broker.backend, "is_live_macos", False):
+        from hwqa.probes.macos import collect_macos_power_thermal
+
+        return collect_macos_power_thermal(broker)
+
     sources: list[str] = []
     batteries: list[BatteryInfo] = []
     thermals: list[ThermalReading] = []

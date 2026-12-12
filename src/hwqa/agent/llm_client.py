@@ -285,7 +285,7 @@ class GeminiClient(OpenAICompatClient):
 
 
 class MockReplayClient:
-    """Deterministic multi-turn local mock LLM that drives real tool calls and synthesizes solely from tool results."""
+    """Deterministic multi-turn local hardware analyzer driving real tool calls and grounded synthesis."""
 
     def chat(
         self,
@@ -324,14 +324,40 @@ class MockReplayClient:
                 )
             return LLMResponse(
                 content=(
-                    "I cannot verify that from Linux software alone: physical M.2 slot clearance (2230 vs 2280 / double-sided) "
-                    "and OEM BIOS XMP/EXPO locks or physically unpopulated PCB pads are not exposed reliably in sysfs or SMBIOS. "
+                    "I cannot verify that from OS software alone: physical M.2 slot clearance (2230 vs 2280 / double-sided) "
+                    "and OEM BIOS XMP/EXPO locks or physically unpopulated PCB pads are not exposed reliably in sysfs, SMBIOS, or IOKit. "
                     "Please check the laptop service manual or inspect the motherboard directly."
                 )
             )
 
+        # Full system overview queries (e.g. "overview", "my specs", "tell me about my machine").
+        if any(tok in q for tok in ("overview", "all specs", "full spec", "my machine", "my mac", "this machine", "summary")):
+            for step_idx, (tname, targs) in enumerate(
+                (
+                    ("inspect_platform_and_firmware", {}),
+                    ("inspect_cpu_and_cache", {"include_per_core_freq": False}),
+                    ("inspect_memory_topology", {"include_dimms": True}),
+                    ("inspect_storage_devices", {"include_health": False}),
+                )
+            ):
+                if tname not in tool_results:
+                    return LLMResponse(
+                        content="",
+                        tool_calls=[ToolCallRequest(call_id=f"local_sum_{step_idx}", name=tname, arguments=targs)],
+                    )
+            return LLMResponse(
+                content="\n".join(
+                    [
+                        self._synthesize_platform(tool_results["inspect_platform_and_firmware"]),
+                        self._synthesize_cpu(tool_results["inspect_cpu_and_cache"]),
+                        self._synthesize_memory(tool_results["inspect_memory_topology"]),
+                        self._synthesize_storage(tool_results["inspect_storage_devices"]),
+                    ]
+                )
+            )
+
         # Follow-up GPU / VRAM / "what about the GPU?"
-        if any(tok in q for tok in ("gpu", "graphics", "vram", "nvidia", "radeon", "optimus")):
+        if any(tok in q for tok in ("gpu", "graphics", "vram", "nvidia", "radeon", "optimus", "metal")):
             if "inspect_pci_and_gpu" not in tool_results:
                 return LLMResponse(
                     content="",
@@ -345,8 +371,8 @@ class MockReplayClient:
                 )
             return LLMResponse(content=self._synthesize_gpu(tool_results["inspect_pci_and_gpu"]))
 
-        # Storage / SSD / NVMe / LUKS / PCIe follow-up
-        if any(tok in q for tok in ("ssd", "nvme", "hdd", "storage", "disk", "drive", "luks", "encrypted", "root partition", "pcie")):
+        # Storage / SSD / NVMe / LUKS / FileVault / PCIe follow-up
+        if any(tok in q for tok in ("ssd", "nvme", "hdd", "storage", "disk", "drive", "luks", "filevault", "encrypted", "root partition", "pcie")):
             if "inspect_storage_devices" not in tool_results:
                 return LLMResponse(
                     content="",
@@ -389,7 +415,7 @@ class MockReplayClient:
             return LLMResponse(content=self._synthesize_memory(mem))
 
         # CPU / cores / threads / P/E cores
-        if any(tok in q for tok in ("cpu", "processor", "core", "thread", "cache", "avx", "p-core", "e-core")):
+        if any(tok in q for tok in ("cpu", "processor", "core", "thread", "cache", "avx", "p-core", "e-core", "chip")):
             if "inspect_cpu_and_cache" not in tool_results:
                 return LLMResponse(
                     content="",
@@ -403,8 +429,30 @@ class MockReplayClient:
                 )
             return LLMResponse(content=self._synthesize_cpu(tool_results["inspect_cpu_and_cache"]))
 
-        # Battery / thermal
-        if any(tok in q for tok in ("battery", "wear", "cycle", "hot", "temp", "thermal")):
+        # Combined battery + network diagnostic query (e.g. from Power/Thermals/Net card)
+        has_pwr_kw = any(tok in q for tok in ("battery", "wear", "cycle", "hot", "temp", "thermal", "power", "watt", "charge"))
+        has_net_kw = any(tok in q for tok in ("wifi", "wi-fi", "ethernet", "network", "mac", "thunderbolt"))
+        if has_pwr_kw and has_net_kw:
+            if "inspect_power_and_thermals" not in tool_results:
+                return LLMResponse(
+                    content="",
+                    tool_calls=[ToolCallRequest(call_id="mock_pwr_c", name="inspect_power_and_thermals", arguments={})],
+                )
+            if "inspect_network_hardware" not in tool_results:
+                return LLMResponse(
+                    content="",
+                    tool_calls=[ToolCallRequest(call_id="mock_net_c", name="inspect_network_hardware", arguments={})],
+                )
+            return LLMResponse(
+                content=(
+                    self._synthesize_power(tool_results["inspect_power_and_thermals"])
+                    + "\n"
+                    + self._synthesize_network(tool_results["inspect_network_hardware"])
+                )
+            )
+
+        # Battery / thermal / power
+        if has_pwr_kw:
             if "inspect_power_and_thermals" not in tool_results:
                 return LLMResponse(
                     content="",
@@ -413,7 +461,7 @@ class MockReplayClient:
             return LLMResponse(content=self._synthesize_power(tool_results["inspect_power_and_thermals"]))
 
         # Network / Wi-Fi / MAC
-        if any(tok in q for tok in ("wifi", "wi-fi", "ethernet", "network", "mac")):
+        if has_net_kw:
             if "inspect_network_hardware" not in tool_results:
                 return LLMResponse(
                     content="",
@@ -422,7 +470,7 @@ class MockReplayClient:
             return LLMResponse(content=self._synthesize_network(tool_results["inspect_network_hardware"]))
 
         # Platform / BIOS / motherboard
-        if any(tok in q for tok in ("motherboard", "board", "bios", "uefi", "laptop", "model", "virtual", "tpm")):
+        if any(tok in q for tok in ("motherboard", "board", "bios", "uefi", "laptop", "model", "virtual", "tpm", "boot")):
             if "inspect_platform_and_firmware" not in tool_results:
                 return LLMResponse(
                     content="",
@@ -430,7 +478,7 @@ class MockReplayClient:
                 )
             return LLMResponse(content=self._synthesize_platform(tool_results["inspect_platform_and_firmware"]))
 
-        # Fallback: inspect capabilities.
+        # Fallback: inspect capabilities + platform.
         if "get_system_capabilities" not in tool_results:
             return LLMResponse(
                 content="",
@@ -439,7 +487,7 @@ class MockReplayClient:
         caps = tool_results["get_system_capabilities"].get("details", {})
         return LLMResponse(
             content=(
-                f"System environment: {caps.get('os_name') or 'Linux'} "
+                f"System environment: {caps.get('os_name') or 'Unknown OS'} "
                 f"(kernel {caps.get('kernel_release') or 'unknown'}, arch {caps.get('architecture') or 'unknown'}, "
                 f"virtualization={caps.get('virtualization') or 'none'}). Ask about RAM, CPU, SSD/NVMe, GPU, battery, or network."
             )
@@ -448,24 +496,38 @@ class MockReplayClient:
     @staticmethod
     def _synthesize_memory(bundle: dict[str, Any]) -> str:
         d = bundle.get("details", {})
+        srcs = bundle.get("sources") or []
         usable = d.get("os_usable_bytes")
+        avail = d.get("os_available_bytes")
         phys = d.get("physical_installed_bytes")
         max_b = d.get("board_max_capacity_bytes")
         total_slots = d.get("total_slots")
         used_slots = d.get("used_slots")
         rec_add = d.get("recommended_max_addition_bytes")
         upg = d.get("upgradability")
+        slots = d.get("slots") or []
 
         parts: list[str] = []
         if phys is not None:
-            parts.append(f"Physical installed RAM: {format_gib_and_gb(phys)}")
+            spec = ""
+            if slots:
+                s0 = slots[0]
+                bits = [x for x in (s0.get("manufacturer"), s0.get("memory_type")) if x]
+                if bits:
+                    spec = f" ({' '.join(bits)})"
+            parts.append(f"Physical installed RAM: {format_gib_and_gb(phys)}{spec}.")
         if usable is not None:
-            parts.append(f"OS-usable RAM (/proc/meminfo MemTotal): {format_gib_and_gb(usable)}")
+            if any("/proc/meminfo" in s for s in srcs):
+                parts.append(f"OS-usable RAM (/proc/meminfo MemTotal): {format_gib_and_gb(usable)}.")
+            elif phys is None or usable != phys:
+                parts.append(f"OS-usable RAM: {format_gib_and_gb(usable)}.")
+        if avail is not None:
+            parts.append(f"Currently available memory: {format_gib_and_gb(avail)}.")
 
         if upg == "virtualized_guest":
             parts.append("This system is a virtualized guest/container, so physical motherboard RAM slots cannot be upgraded from inside the guest.")
         elif upg == "soldered_not_upgradable":
-            parts.append("The installed RAM uses a soldered form factor (e.g., Row of chips / LPDDR), so there are no user-upgradable DIMM slots.")
+            parts.append("The installed RAM uses a soldered / unified on-package form factor (e.g., Row of chips / LPDDR), so there are no user-upgradable DIMM slots.")
         elif upg == "unknown_needs_privilege":
             parts.append(
                 "I cannot verify DIMM slot counts, free slots, or motherboard maximum capacity because SMBIOS (dmidecode Type 16/17) access was unavailable or denied."
@@ -494,9 +556,17 @@ class MockReplayClient:
             sz = format_gib_and_gb(disk.get("size_bytes")) or "unknown size"
             kind = disk.get("media_kind", "unknown")
             link = f" (PCIe current={disk.get('pcie_current_link')}, max={disk.get('pcie_max_link')})" if disk.get("pcie_max_link") else ""
-            lines.append(f"{disk.get('name')}: {kind}, {sz}, model={disk.get('model') or 'unknown'}{link}")
+            smart = f", SMART={disk.get('smart_health')}" if disk.get("smart_health") else ""
+            lines.append(f"{disk.get('name')}: {kind}, {sz}, model={disk.get('model') or 'unknown'}{link}{smart}")
         if d.get("root_mount_lineage"):
-            enc = "encrypted (LUKS/dm-crypt)" if d.get("root_is_encrypted") else "unencrypted"
+            enc_flag = d.get("root_is_encrypted")
+            if enc_flag is True:
+                is_apfs = any("apfs" in str(n).lower() for n in d["root_mount_lineage"])
+                enc = "encrypted (FileVault / APFS)" if is_apfs else "encrypted (LUKS/dm-crypt)"
+            elif enc_flag is False:
+                enc = "unencrypted"
+            else:
+                enc = "encryption status unavailable"
             lines.append(f"Root (/) lineage: {' -> '.join(d['root_mount_lineage'])} ({enc}, physical media={d.get('root_physical_media')}).")
         return " ".join(lines)
 
@@ -504,14 +574,14 @@ class MockReplayClient:
     def _synthesize_gpu(bundle: dict[str, Any]) -> str:
         gpus = bundle.get("details", {}).get("gpus", [])
         if not gpus:
-            return "No GPU devices were found in PCI/DRM sysfs."
+            return "No GPU devices were found."
         items: list[str] = []
         for g in gpus:
             desc = f"{g.get('vendor_name') or ''} {g.get('model_name') or g.get('bdf')} ({g.get('role')}, driver={g.get('driver') or 'unknown'})".strip()
             if g.get("vram_total_bytes"):
                 desc += f", dedicated VRAM={format_gib_and_gb(g['vram_total_bytes'])}"
             if g.get("gtt_shared_bytes"):
-                desc += f", shared GTT={format_gib_and_gb(g['gtt_shared_bytes'])}"
+                desc += f", shared memory={format_gib_and_gb(g['gtt_shared_bytes'])}"
             if g.get("runtime_pm_status"):
                 desc += f", power_state={g['runtime_pm_status']}"
             items.append(desc)
@@ -525,11 +595,15 @@ class MockReplayClient:
         if d.get("physical_cores") is not None and d.get("logical_threads") is not None:
             parts.append(f"{d['physical_cores']} physical cores / {d['logical_threads']} logical threads")
         if d.get("p_cores") is not None or d.get("e_cores") is not None:
-            parts.append(f"hybrid topology: {d.get('p_cores', 0)} P-core CPUs, {d.get('e_cores', 0)} E-core CPUs")
+            parts.append(f"hybrid topology: {d.get('p_cores', 0)} P-cores, {d.get('e_cores', 0)} E-cores")
+        if d.get("l2_bytes"):
+            parts.append(f"L2 cache={d['l2_bytes'] // (1024 * 1024)} MiB")
         if d.get("l3_bytes"):
             parts.append(f"L3 cache={d['l3_bytes'] // (1024 * 1024)} MiB")
         if d.get("cgroup_cpu_quota_cores"):
             parts.append(f"cgroup CPU quota={d['cgroup_cpu_quota_cores']} cores")
+        if d.get("load_avg_1m") is not None:
+            parts.append(f"load avg (1m/5m/15m)={d['load_avg_1m']:.2f}/{d['load_avg_5m']:.2f}/{d['load_avg_15m']:.2f}")
         return ", ".join(parts) + "."
 
     @staticmethod
@@ -538,14 +612,30 @@ class MockReplayClient:
         bats = d.get("batteries", [])
         therms = d.get("thermals", [])
         parts: list[str] = []
+        if d.get("ac_online") is True:
+            parts.append("Power source: AC Power.")
+        elif d.get("ac_online") is False:
+            parts.append("Power source: Battery Power.")
         for b in bats:
-            parts.append(
-                f"Battery {b['name']}: status={b.get('status') or 'unknown'}, health={b.get('health_pct')}%, cycles={b.get('cycle_count')}"
-            )
+            b_bits = [f"status={b.get('status') or 'unknown'}"]
+            if b.get("charge_pct") is not None:
+                b_bits.append(f"charge={b['charge_pct']:.0f}%")
+            if b.get("health_pct") is not None:
+                b_bits.append(f"health={b['health_pct']}%")
+            if b.get("cycle_count") is not None:
+                b_bits.append(f"cycles={b['cycle_count']}")
+            if b.get("power_now_uw"):
+                b_bits.append(f"draw={b['power_now_uw'] / 1_000_000:.2f} W")
+            if b.get("time_remaining_min"):
+                hrs, mins = divmod(int(b["time_remaining_min"]), 60)
+                b_bits.append(f"remaining={hrs}h {mins}m")
+            parts.append(f"Battery {b['name']}: {', '.join(b_bits)}")
         if therms:
             top = ", ".join(f"{t['label']}={t['temp_celsius']} C" for t in therms[:4])
             parts.append(f"Thermals: {top}")
-        return "; ".join(parts) or "No battery or thermal sensors reported."
+        warn = " ".join(bundle.get("warnings", []))
+        res = "; ".join(parts) or "No battery or thermal sensors reported."
+        return f"{res} {warn}".strip() if warn else res
 
     @staticmethod
     def _synthesize_network(bundle: dict[str, Any]) -> str:
@@ -563,6 +653,9 @@ class MockReplayClient:
         model = d.get("product_name") or d.get("board_name") or d.get("device_tree_model") or "unknown"
         return (
             f"Platform: {d.get('board_vendor') or ''} {model}, boot={d.get('boot_mode')}, "
-            f"BIOS={d.get('bios_version') or 'unknown'}, TPM={d.get('tpm_version') if d.get('tpm_present') else 'none'}, "
+            f"firmware={d.get('bios_version') or 'unknown'}, TPM={d.get('tpm_version') if d.get('tpm_present') else 'none'}, "
             f"virtualization={d.get('virtualization') or 'none'}."
         )
+
+
+LocalAnalyzerClient = MockReplayClient
