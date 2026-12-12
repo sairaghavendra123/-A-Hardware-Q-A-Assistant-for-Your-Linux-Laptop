@@ -1,0 +1,1 @@
+{"blockdevices":[{"name":"nvme0n1","kname":"nvme0n1","type":"disk","size":1024209543168,"tran":"nvme","rota":false,"model":"SK hynix PC801"},{"name":"sda","kname":"sda","type":"disk","size":500107862016,"tran":"sata","rota":false,"model":"Samsung SSD 870 EVO"}]}

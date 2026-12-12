@@ -1,0 +1,17 @@
+processor	: 0
+Model		: ARM Cortex-A76 / Cortex-A55 SoC
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32
+CPU implementer	: 0x41
+CPU architecture: 8
+
+processor	: 1
+Model		: ARM Cortex-A76 / Cortex-A55 SoC
+CPU architecture: 8
+
+processor	: 2
+Model		: ARM Cortex-A76 / Cortex-A55 SoC
+CPU architecture: 8
+
+processor	: 3
+Model		: ARM Cortex-A76 / Cortex-A55 SoC
+CPU architecture: 8

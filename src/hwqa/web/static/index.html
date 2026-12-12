@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="hwqa-csrf" content="__HWQA_CSRF_TOKEN__">
+  <title>hwqa — Hardware Intelligence Studio</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="ambient-wash" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="6" y="6" width="12" height="12" rx="3"></rect>
+            <rect x="9.5" y="9.5" width="5" height="5" rx="1"></rect>
+            <path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"></path>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title">hwqa <span class="brand-badge">Studio</span></div>
+          <div class="brand-sub">Zero-Shell Hardware Intelligence</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="pill-control">
+          <span class="pill-label">Profile</span>
+          <select id="profileSelect" class="pill-select" aria-label="Target Profile"></select>
+        </div>
+
+        <div class="pill-control">
+          <span class="pill-label">Engine</span>
+          <select id="providerSelect" class="pill-select" aria-label="LLM Engine">
+            <option value="mock">Mock Replay (Offline)</option>
+            <option value="ollama">Ollama (Local)</option>
+            <option value="openai_compat">OpenAI-Compat (Local)</option>
+            <option value="gemini">Gemini 3.8 Flash (Remote)</option>
+          </select>
+        </div>
+
+        <div id="privacyBadge" class="privacy-chip chip-safe" title="Active privacy mode">
+          <span class="status-dot"></span>
+          <span id="privacyText">LOCAL_STRICT</span>
+        </div>
+
+        <div class="action-cluster">
+          <button id="refreshBtn" class="icon-btn" title="Refresh hardware snapshot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            <span>Refresh</span>
+          </button>
+          <button id="exportBtn" class="icon-btn" title="Export Markdown report">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span>Export</span>
+          </button>
+          <button id="settingsBtn" class="btn-solid">Engine &amp; Key</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="telemetry-rail" aria-label="Hardware Telemetry Inspector">
+        <section id="identityCard" class="hw-card identity-card">
+          <div class="card-top">
+            <span class="eyebrow">SYSTEM IDENTITY</span>
+            <span id="archBadge" class="soft-mono">--</span>
+          </div>
+          <h2 id="systemModel" class="identity-title">Inspecting machine...</h2>
+          <p id="systemOsKernel" class="identity-sub">--</p>
+          <div id="systemBadges" class="chip-wrap"></div>
+        </section>
+
+        <section class="hw-card interactive-card" data-prompt="Can I add more RAM, and how much?">
+          <div class="card-top">
+            <span class="eyebrow">MEMORY &amp; SLOTS</span>
+            <span id="memVerdict" class="verdict-pill">--</span>
+          </div>
+          <div class="mem-ring-row">
+            <svg class="ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+              <circle class="ring-track" cx="22" cy="22" r="18"></circle>
+              <circle id="memRingArc" class="ring-arc" cx="22" cy="22" r="18"></circle>
+            </svg>
+            <div>
+              <div id="memSummary" class="metric-lg">--</div>
+              <div id="memSubtext" class="metric-caption">--</div>
+            </div>
+          </div>
+          <div id="memSlotsGrid" class="slots-grid"></div>
+        </section>
+
+        <section class="hw-card interactive-card" data-prompt="What CPU, cores, and caches do I have?">
+          <div class="card-top">
+            <span class="eyebrow">PROCESSOR</span>
+            <span id="cpuCoreRatio" class="soft-mono">--</span>
+          </div>
+          <div id="cpuModel" class="metric-md">--</div>
+          <div id="cpuTags" class="chip-wrap"></div>
+        </section>
+
+        <section class="hw-card interactive-card" data-prompt="Is my root partition on an NVMe SSD and is it encrypted?">
+          <div class="card-top">
+            <span class="eyebrow">STORAGE &amp; LINEAGE</span>
+            <span id="storageBadge" class="soft-mono">--</span>
+          </div>
+          <div id="storageList" class="stack-col"></div>
+          <div id="lineageBox" class="lineage-strip"></div>
+        </section>
+
+        <section class="hw-card interactive-card" data-prompt="What GPUs and PCIe devices do I have?">
+          <div class="card-top">
+            <span class="eyebrow">GRAPHICS &amp; PCIE</span>
+            <span id="gpuCountBadge" class="soft-mono">--</span>
+          </div>
+          <div id="gpuList" class="stack-col"></div>
+        </section>
+
+        <section class="hw-card interactive-card" data-prompt="Check battery health, CPU temperatures, and network interfaces.">
+          <div class="card-top">
+            <span class="eyebrow">POWER, THERMALS &amp; NET</span>
+            <span id="thermalBadge" class="soft-mono">--</span>
+          </div>
+          <div id="powerNetList" class="stack-col"></div>
+        </section>
+      </aside>
+
+      <section class="workbench">
+        <div class="subnav-wrap">
+          <nav class="segmented-tabs" role="tablist">
+            <button class="seg-btn active" data-tab="chatTab" role="tab" aria-selected="true">Q&amp;A Studio</button>
+            <button class="seg-btn" data-tab="evidenceTab" role="tab" aria-selected="false">
+              Evidence Ledger <span id="evidenceCount" class="seg-count">0</span>
+            </button>
+            <button class="seg-btn" data-tab="privacyTab" role="tab" aria-selected="false">Privacy &amp; Scope</button>
+            <button class="seg-btn" data-tab="evalTab" role="tab" aria-selected="false">Eval Suite</button>
+          </nav>
+        </div>
+
+        <div id="chatTab" class="tab-panel active">
+          <div id="chatMessages" class="chat-scroll">
+            <div class="chat-container">
+              <div class="hero-card">
+                <div class="hero-kicker">VERIFIED LOCAL DIAGNOSTICS</div>
+                <h1>Ask anything about your Linux hardware</h1>
+                <p>
+                  Backed by zero-shell read-only probes, privilege-separated SMBIOS inspection, and a symbolic
+                  unit-algebraic verifier that blocks guessed specs. Click any card on the left or start below.
+                </p>
+                <div class="prompt-pills">
+                  <button class="chip-btn" data-q="Can I add more RAM, and how much?">Can I add more RAM, and how much?</button>
+                  <button class="chip-btn" data-q="Is my root partition on an NVMe SSD?">Is my root partition on an NVMe SSD?</button>
+                  <button class="chip-btn" data-q="And what about the GPU?">And what about the GPU?</button>
+                  <button class="chip-btn" data-q="Will a double-sided M.2 2280 SSD physically fit inside my slot?">Will a double-sided M.2 2280 fit?</button>
+                  <button class="chip-btn" data-q="Check battery health and temperatures right now.">Battery &amp; thermals right now</button>
+                </div>
+              </div>
+              <div id="threadAnchor" class="thread-list"></div>
+            </div>
+          </div>
+
+          <div id="elevationBanner" class="elevation-banner hidden">
+            <div>
+              <strong>Tier-1 Elevation Requested</strong>
+              <p id="elevationReason"></p>
+            </div>
+            <div class="elevation-actions">
+              <button id="elevAllowBtn" class="btn-solid">Allow Scoped Probe &amp; Retry</button>
+              <button id="elevDismissBtn" class="btn-outline">Stay Tier-0 Only</button>
+            </div>
+          </div>
+
+          <div class="composer-dock">
+            <form id="chatForm" class="composer-pill">
+              <input
+                id="chatInput"
+                type="text"
+                autocomplete="off"
+                placeholder="Ask about RAM upgrade limits, NVMe PCIe lanes, LUKS lineage, D3cold GPU, or battery cycles..."
+                required
+              >
+              <button id="sendBtn" type="submit" class="send-btn" aria-label="Send question">
+                <span>Ask</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M13 5l7 7-7 7"/></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div id="evidenceTab" class="tab-panel">
+          <div class="panel-inner">
+            <div class="section-head">
+              <div>
+                <h3>Grounded Evidence Ledger</h3>
+                <p class="muted">Verified hardware facts gathered via probes with source, privilege tier, and volatility class.</p>
+              </div>
+              <input id="evidenceFilter" class="search-field" type="search" placeholder="Search fact ID, source, or value...">
+            </div>
+            <div class="table-card">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fact ID</th>
+                    <th>Label</th>
+                    <th>Value</th>
+                    <th>Confidence</th>
+                    <th>Source</th>
+                    <th>Tier / Cache</th>
+                  </tr>
+                </thead>
+                <tbody id="evidenceTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="privacyTab" class="tab-panel">
+          <div class="panel-inner">
+            <div class="two-col">
+              <div class="surface-card">
+                <h3>Telemetry Redaction Audit</h3>
+                <p class="muted">Identifiers masked from LLM context (restored locally only when explicitly requested in local_strict).</p>
+                <div id="redactionList" class="stack-col"></div>
+              </div>
+              <div class="surface-card">
+                <h3>Epistemic Unobservability Registry</h3>
+                <p class="muted">Physical and firmware properties Linux software cannot reliably observe from userspace.</p>
+                <div id="unobservableList" class="stack-col"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="evalTab" class="tab-panel">
+          <div class="panel-inner">
+            <div class="section-head">
+              <div>
+                <h3>Virtual Laptop &amp; Adversarial Evaluation Suite</h3>
+                <p class="muted">Validates RAM slot math, soldered LPDDR blocks, D3cold protection, ARM64 Device Tree, Alpine sysfs, and abstentions.</p>
+              </div>
+              <button id="runEvalBtn" class="btn-solid">Run 8-Case Suite</button>
+            </div>
+            <div id="evalSummary" class="eval-banner hidden"></div>
+            <div id="evalResults" class="eval-grid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="settingsModal" class="modal">
+    <form method="dialog" id="settingsForm" class="modal-card">
+      <div class="modal-head">
+        <h3>Engine, Privacy &amp; Privilege Settings</h3>
+        <button type="button" id="closeModalBtn" class="btn-outline">Close</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>LLM Provider</span>
+          <select id="modalProvider" class="field-input">
+            <option value="mock">mock (Offline deterministic demo)</option>
+            <option value="ollama">ollama (Local 127.0.0.1:11434)</option>
+            <option value="openai_compat">openai_compat (llama.cpp / vLLM / LM Studio)</option>
+            <option value="gemini">gemini (Google Gemini API)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Model Name</span>
+          <input id="modalModel" class="field-input" type="text" placeholder="qwen2.5:7b or gemini-3.8-flash">
+        </label>
+        <label class="field">
+          <span>Base URL</span>
+          <input id="modalBaseUrl" class="field-input" type="text" placeholder="http://127.0.0.1:11434">
+        </label>
+        <label class="field">
+          <span>API Key (in-memory session only, never saved to disk)</span>
+          <input id="modalApiKey" class="field-input" type="password" placeholder="AIza... (optional if GEMINI_API_KEY env is set)">
+        </label>
+        <label class="field">
+          <span>Tier-1 Privilege Policy (dmidecode / SMART)</span>
+          <select id="modalElevation" class="field-input">
+            <option value="ask">ask (Consent prompt)</option>
+            <option value="auto">auto (Auto-elevate scoped helper)</option>
+            <option value="never">never (Tier-0 only + honest abstention)</option>
+          </select>
+        </label>
+        <label class="check-row">
+          <input id="modalAllowRemote" type="checkbox">
+          <span>Allow remote endpoint (--allow-remote, enables irreversible PII scrubbing)</span>
+        </label>
+        <label class="check-row">
+          <input id="modalCitations" type="checkbox">
+          <span>Request inline provenance tags in LLM answers</span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <span id="modalError" class="error-text"></span>
+        <button type="submit" id="saveSettingsBtn" class="btn-solid">Apply Settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

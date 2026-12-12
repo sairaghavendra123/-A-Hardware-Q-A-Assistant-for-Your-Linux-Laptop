@@ -1,0 +1,5 @@
+Slot:	00:08.1
+Class:	VGA compatible controller [0300]
+Vendor:	Advanced Micro Devices, Inc. [AMD/ATI] [1002]
+Device:	Phoenix1 [Radeon 780M] [15bf]
+Driver:	amdgpu

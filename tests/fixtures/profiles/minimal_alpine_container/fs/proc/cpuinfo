@@ -1,0 +1,15 @@
+processor	: 0
+vendor_id	: GenuineIntel
+model name	: Intel(R) Xeon(R) Virtual CPU
+physical id	: 0
+core id		: 0
+cpu MHz		: 2800.000
+flags		: fpu lm avx2
+
+processor	: 1
+vendor_id	: GenuineIntel
+model name	: Intel(R) Xeon(R) Virtual CPU
+physical id	: 0
+core id		: 1
+cpu MHz		: 2800.000
+flags		: fpu lm avx2

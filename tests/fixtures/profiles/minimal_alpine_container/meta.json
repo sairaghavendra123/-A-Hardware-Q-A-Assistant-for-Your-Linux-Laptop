@@ -1,0 +1,3 @@
+{
+  "available_binaries": {"lscpu": false, "lsblk": false, "lspci": false, "dmidecode": false, "systemd-detect-virt": false}
+}

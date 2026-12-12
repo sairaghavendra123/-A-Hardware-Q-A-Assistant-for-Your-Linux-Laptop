@@ -1,0 +1,24 @@
+Handle 0x0010, DMI type 16, 23 bytes
+Physical Memory Array
+	Maximum Capacity: 64 GB
+	Number Of Devices: 2
+
+Handle 0x0011, DMI type 17, 92 bytes
+Memory Device
+	Size: 8 GB
+	Form Factor: Row of chips
+	Locator: ChannelA-DIMM0
+	Type: LPDDR5
+	Speed: 6400 MT/s
+	Configured Memory Speed: 6400 MT/s
+	Manufacturer: Micron
+
+Handle 0x0012, DMI type 17, 92 bytes
+Memory Device
+	Size: 8 GB
+	Form Factor: Row of chips
+	Locator: ChannelB-DIMM0
+	Type: LPDDR5
+	Speed: 6400 MT/s
+	Configured Memory Speed: 6400 MT/s
+	Manufacturer: Micron

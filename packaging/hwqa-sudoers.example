@@ -1,0 +1,7 @@
+# Least-privilege sudoers example for hwqa.
+# Install with: visudo -f /etc/sudoers.d/hwqa-probe
+# NEVER grant NOPASSWD directly on /usr/sbin/dmidecode (which accepts -d <arbitrary_file>).
+# Instead, bind only the fixed-subcommand root-owned wrapper:
+#
+# Defaults!/usr/local/libexec/hwqa-priv-probe env_reset,secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+# %wheel ALL=(root) NOPASSWD: /usr/local/libexec/hwqa-priv-probe dmi-memory, /usr/local/libexec/hwqa-priv-probe dmi-system

@@ -1,0 +1,1 @@
+{"blockdevices":[{"name":"nvme0n1","kname":"nvme0n1","type":"disk","size":1024209543168,"tran":"nvme","rota":false,"model":"WD PC SN740 SDDPMQD-1T00","mountpoint":"/","fstype":"btrfs"}]}

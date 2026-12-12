@@ -1,0 +1,11 @@
+Slot:	00:02.0
+Class:	VGA compatible controller [0300]
+Vendor:	Intel Corporation [8086]
+Device:	Alder Lake-P Integrated Graphics Controller [46a6]
+Driver:	i915
+
+Slot:	01:00.0
+Class:	3D controller [0302]
+Vendor:	NVIDIA Corporation [10de]
+Device:	GA106M [GeForce RTX 3060 Mobile] [2520]
+Driver:	nvidia

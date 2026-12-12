@@ -1,0 +1,64 @@
+{
+  "blockdevices": [
+    {
+      "name": "nvme0n1",
+      "kname": "nvme0n1",
+      "pkname": null,
+      "type": "disk",
+      "size": 512110190592,
+      "tran": "nvme",
+      "rota": false,
+      "model": "SAMSUNG MZVL2512HCJQ-00BL7",
+      "serial": "S676NX0T123456",
+      "fstype": null,
+      "mountpoint": null,
+      "subsystems": "block:nvme:pci",
+      "children": [
+        {
+          "name": "nvme0n1p1",
+          "kname": "nvme0n1p1",
+          "pkname": "nvme0n1",
+          "type": "part",
+          "size": 536870912,
+          "tran": "nvme",
+          "rota": false,
+          "fstype": "vfat",
+          "mountpoint": "/boot/efi"
+        },
+        {
+          "name": "nvme0n1p2",
+          "kname": "nvme0n1p2",
+          "pkname": "nvme0n1",
+          "type": "part",
+          "size": 511571222528,
+          "tran": "nvme",
+          "rota": false,
+          "fstype": "crypto_LUKS",
+          "mountpoint": null,
+          "children": [
+            {
+              "name": "luks-root",
+              "kname": "dm-0",
+              "pkname": "nvme0n1p2",
+              "type": "crypt",
+              "size": 511554445312,
+              "fstype": "LVM2_member",
+              "mountpoint": null,
+              "children": [
+                {
+                  "name": "vg0-root",
+                  "kname": "dm-1",
+                  "pkname": "dm-0",
+                  "type": "lvm",
+                  "size": 511550251008,
+                  "fstype": "ext4",
+                  "mountpoint": "/"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

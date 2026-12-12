@@ -1,0 +1,7 @@
+{
+  "available_binaries": {"lscpu": true, "lsblk": true, "lspci": true, "dmidecode": true, "nvidia-smi": true, "systemd-detect-virt": true},
+  "symlinks": {
+    "/sys/bus/pci/devices/0000:00:02.0/driver": "/sys/bus/pci/drivers/i915",
+    "/sys/bus/pci/devices/0000:01:00.0/driver": "/sys/bus/pci/drivers/nvidia"
+  }
+}

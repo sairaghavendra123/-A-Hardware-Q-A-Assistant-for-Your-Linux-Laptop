@@ -1,0 +1,1 @@
+{"lscpu":[{"field":"Architecture:","data":"x86_64"},{"field":"CPU(s):","data":"20"},{"field":"Core(s) per socket:","data":"14"},{"field":"Socket(s):","data":"1"},{"field":"Vendor ID:","data":"GenuineIntel"},{"field":"Model name:","data":"12th Gen Intel(R) Core(TM) i7-12700H"},{"field":"L3 cache:","data":"24 MiB"}]}

@@ -1,0 +1,19 @@
+{
+  "lscpu": [
+    {"field": "Architecture:", "data": "x86_64"},
+    {"field": "CPU op-mode(s):", "data": "32-bit, 64-bit"},
+    {"field": "CPU(s):", "data": "12"},
+    {"field": "Thread(s) per core:", "data": "2"},
+    {"field": "Core(s) per socket:", "data": "10"},
+    {"field": "Socket(s):", "data": "1"},
+    {"field": "Vendor ID:", "data": "GenuineIntel"},
+    {"field": "Model name:", "data": "13th Gen Intel(R) Core(TM) i7-1365U"},
+    {"field": "CPU max MHz:", "data": "5200.0000"},
+    {"field": "CPU min MHz:", "data": "400.0000"},
+    {"field": "L1d cache:", "data": "384 KiB"},
+    {"field": "L1i cache:", "data": "384 KiB"},
+    {"field": "L2 cache:", "data": "9 MiB"},
+    {"field": "L3 cache:", "data": "12 MiB"},
+    {"field": "Flags:", "data": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc avx avx2 vmx aes"}
+  ]
+}

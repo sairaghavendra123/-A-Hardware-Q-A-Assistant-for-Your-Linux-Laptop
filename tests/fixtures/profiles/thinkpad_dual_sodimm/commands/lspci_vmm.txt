@@ -1,0 +1,17 @@
+Slot:	00:02.0
+Class:	VGA compatible controller [0300]
+Vendor:	Intel Corporation [8086]
+Device:	Raptor Lake-P [Iris Xe Graphics] [a7a0]
+Driver:	i915
+
+Slot:	00:14.3
+Class:	Network controller [0280]
+Vendor:	Intel Corporation [8086]
+Device:	Raptor Lake PCH CNVi WiFi [51f1]
+Driver:	iwlwifi
+
+Slot:	02:00.0
+Class:	Non-Volatile memory controller [0108]
+Vendor:	Samsung Electronics Co Ltd [144d]
+Device:	NVMe SSD Controller PM9A1 [a80a]
+Driver:	nvme

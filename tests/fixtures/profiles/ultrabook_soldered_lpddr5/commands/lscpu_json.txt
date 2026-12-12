@@ -1,0 +1,1 @@
+{"lscpu":[{"field":"Architecture:","data":"x86_64"},{"field":"CPU(s):","data":"16"},{"field":"Core(s) per socket:","data":"8"},{"field":"Socket(s):","data":"1"},{"field":"Vendor ID:","data":"AuthenticAMD"},{"field":"Model name:","data":"AMD Ryzen 7 7840U w/ Radeon 780M Graphics"},{"field":"L3 cache:","data":"16 MiB"}]}

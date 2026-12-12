@@ -1,0 +1,16 @@
+FROM python:3.12-slim-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    util-linux pciutils dmidecode procps \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY bin ./bin
+COPY tests ./tests
+
+RUN pip install --no-cache-dir pydantic httpx rich pytest \
+    && pip install --no-cache-dir --no-deps -e .
+
+CMD ["python", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"]

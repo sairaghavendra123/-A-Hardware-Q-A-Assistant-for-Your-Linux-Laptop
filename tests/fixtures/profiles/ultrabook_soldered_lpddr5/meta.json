@@ -1,0 +1,7 @@
+{
+  "available_binaries": {"lscpu": true, "lsblk": true, "lspci": true, "dmidecode": true, "systemd-detect-virt": true},
+  "symlinks": {
+    "/sys/class/drm/card0/device": "/sys/devices/pci0000:00/0000:00:08.1",
+    "/sys/bus/pci/devices/0000:00:08.1/driver": "/sys/bus/pci/drivers/amdgpu"
+  }
+}

@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Scoped, zero-network, zero-LLM Tier-1 hardware probe helper.
+
+Install root-owned (0755 root:root) at /usr/local/libexec/hwqa-priv-probe.
+Never accepts arbitrary shell strings or arbitrary flags.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+
+_BLOCK_DEV_RE = re.compile(r"^[a-z0-9]{1,16}$")
+_TRUSTED_DIRS = ("/usr/sbin", "/usr/bin", "/sbin", "/bin")
+_SAFE_ENV = {
+    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "LANG": "C.UTF-8",
+}
+
+
+def _find_bin(name: str) -> str | None:
+    for d in _TRUSTED_DIRS:
+        p = os.path.join(d, name)
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return None
+
+
+def _run_dmidecode(types: str) -> int:
+    dmidecode = _find_bin("dmidecode")
+    if dmidecode:
+        proc = subprocess.run(
+            [dmidecode, "-t", types],
+            shell=False,
+            env=_SAFE_ENV,
+            capture_output=True,
+            timeout=3,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout:
+            sys.stdout.buffer.write(proc.stdout)
+            return 0
+        if proc.stderr:
+            sys.stderr.buffer.write(proc.stderr)
+
+    # Direct sysfs DMI binary fallback (works even if dmidecode is absent).
+    dmi_path = "/sys/firmware/dmi/tables/DMI"
+    if os.path.isfile(dmi_path):
+        with open(dmi_path, "rb") as fh:
+            raw = fh.read(262_144)
+        print(json.dumps({"dmi_b64": base64.b64encode(raw).decode("ascii")}))
+        return 0
+    return 1
+
+
+def _run_smart(dev_name: str) -> int:
+    if not _BLOCK_DEV_RE.fullmatch(dev_name):
+        sys.stderr.write("Invalid block device identifier\n")
+        return 2
+    if not os.path.isdir(f"/sys/block/{dev_name}"):
+        sys.stderr.write("Block device not present in /sys/block\n")
+        return 2
+    dev_node = f"/dev/{dev_name}"
+    if not os.path.exists(dev_node):
+        sys.stderr.write("Device node missing under /dev\n")
+        return 2
+    smartctl = _find_bin("smartctl")
+    if not smartctl:
+        sys.stderr.write("smartctl binary not installed\n")
+        return 127
+    proc = subprocess.run(
+        [smartctl, "-j", "-H", dev_node],
+        shell=False,
+        env=_SAFE_ENV,
+        capture_output=True,
+        timeout=4,
+        check=False,
+    )
+    sys.stdout.buffer.write(proc.stdout or b"")
+    sys.stderr.buffer.write(proc.stderr or b"")
+    return proc.returncode
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] == "dmi-memory":
+        return _run_dmidecode("16,17")
+    if len(argv) == 2 and argv[1] == "dmi-system":
+        return _run_dmidecode("0,1,2,3")
+    if len(argv) == 3 and argv[1] == "nvme-smart":
+        return _run_smart(argv[2])
+    sys.stderr.write("Usage: hwqa-priv-probe {dmi-memory | dmi-system | nvme-smart <block_dev>}\n")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

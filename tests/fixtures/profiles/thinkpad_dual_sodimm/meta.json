@@ -1,0 +1,17 @@
+{
+  "available_binaries": {
+    "lscpu": true,
+    "lsblk": true,
+    "lspci": true,
+    "free": true,
+    "dmidecode": true,
+    "systemd-detect-virt": true,
+    "iw": true
+  },
+  "symlinks": {
+    "/sys/class/drm/card0/device": "/sys/devices/pci0000:00/0000:00:02.0",
+    "/sys/bus/pci/devices/0000:00:02.0/driver": "/sys/bus/pci/drivers/i915",
+    "/sys/bus/pci/devices/0000:02:00.0/driver": "/sys/bus/pci/drivers/nvme",
+    "/sys/class/net/wlp0s20f3/device/driver": "/sys/bus/pci/drivers/iwlwifi"
+  }
+}
