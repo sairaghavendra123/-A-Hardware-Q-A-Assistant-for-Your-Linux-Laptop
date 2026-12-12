@@ -143,6 +143,12 @@ class TestWebStudioUI(unittest.TestCase):
         self.assertEqual(chat.status_code, 200)
         self.assertTrue(chat.json()["verification_passed"])
 
+        live_eval = self.client.post("/api/eval/live", headers={"X-HWQA-Token": self.csrf})
+        self.assertEqual(live_eval.status_code, 200)
+        le_json = live_eval.json()
+        if le_json["supported"]:
+            self.assertEqual(le_json["passed"], le_json["total"], msg=json.dumps(le_json))
+
 
 if __name__ == "__main__":
     unittest.main()

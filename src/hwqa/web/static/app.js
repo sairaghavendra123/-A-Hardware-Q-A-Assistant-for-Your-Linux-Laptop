@@ -678,6 +678,60 @@
     liveTimer = setInterval(pollLiveTelemetry, 3000);
   }
 
+  let liveEvalBootstrapped = false;
+
+  function renderEvalCards(gridEl, results, { isLive = false } = {}) {
+    clearNode(gridEl);
+    for (const r of results || []) {
+      const card = makeNode("div", isLive ? "eval-card eval-card-live" : "eval-card");
+      const top = makeNode("div", "mini-item-top");
+      top.appendChild(makeNode("span", "", r.title || r.case_id));
+      top.appendChild(
+        makeNode("span", r.passed ? "verdict-pill verdict-ok" : "verdict-pill verdict-bad", r.passed ? "PASS" : "FAIL")
+      );
+      card.appendChild(top);
+      card.appendChild(makeNode("div", "mini-item-sub", `${r.latency_ms} ms · ${(r.tools_called || []).join(", ")}`));
+      card.appendChild(makeNode("div", "metric-caption", r.answer_preview));
+      gridEl.appendChild(card);
+    }
+  }
+
+  function renderLiveEvalReport(report) {
+    const summary = el("liveEvalSummary");
+    const grid = el("liveEvalResults");
+    if (!summary || !grid) return;
+    if (!report || !report.supported) {
+      summary.className = "eval-banner";
+      summary.classList.remove("hidden");
+      summary.textContent = "Live host check unavailable on this host OS.";
+      clearNode(grid);
+      return;
+    }
+    summary.className = "eval-banner eval-banner-live";
+    summary.classList.remove("hidden");
+    summary.textContent = `Passed ${report.passed} / ${report.total} live checks (${Math.round(report.pass_rate * 100)}%) on ${report.host_label}`;
+    renderEvalCards(grid, report.results, { isLive: true });
+    liveEvalBootstrapped = true;
+  }
+
+  async function runLiveHostEval({ silent = false } = {}) {
+    const btn = el("runLiveEvalBtn");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Checking your machine...";
+    }
+    try {
+      const report = await apiPost("/api/eval/live", {});
+      renderLiveEvalReport(report);
+      if (!silent) showToast(`Live check passed ${report.passed}/${report.total} on ${report.backend}`);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Run Live Self-Check";
+      }
+    }
+  }
+
   document.querySelectorAll(".seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".seg-btn").forEach((b) => {
@@ -689,6 +743,9 @@
       btn.setAttribute("aria-selected", "true");
       el(btn.dataset.tab).classList.add("active");
       updateTabGlider();
+      if (btn.dataset.tab === "evalTab" && isLiveHost && !liveEvalBootstrapped) {
+        runLiveHostEval({ silent: true }).catch(() => {});
+      }
     });
   });
 
@@ -815,33 +872,28 @@
 
   el("evidenceFilter").addEventListener("input", renderEvidenceTable);
 
+  el("runLiveEvalBtn").addEventListener("click", () => {
+    runLiveHostEval().catch((err) => showToast(`Live check failed: ${err.message}`));
+  });
+
   el("runEvalBtn").addEventListener("click", async () => {
     const btn = el("runEvalBtn");
     btn.disabled = true;
     btn.textContent = "Running...";
     try {
       const report = await apiPost("/api/eval", {});
+      if (report.live_host) {
+        renderLiveEvalReport(report.live_host);
+      }
       const summary = el("evalSummary");
       summary.classList.remove("hidden");
       summary.textContent = `Passed ${report.passed} / ${report.total} cases (${Math.round(report.pass_rate * 100)}%) across 6 Virtual Laptop profiles`;
-      const grid = el("evalResults");
-      clearNode(grid);
-      for (const r of report.results || []) {
-        const card = makeNode("div", "eval-card");
-        const top = makeNode("div", "mini-item-top");
-        top.appendChild(makeNode("span", "", r.case_id));
-        top.appendChild(
-          makeNode("span", r.passed ? "verdict-pill verdict-ok" : "verdict-pill verdict-bad", r.passed ? "PASS" : "FAIL")
-        );
-        card.appendChild(top);
-        card.appendChild(makeNode("div", "mini-item-sub", `${r.latency_ms} ms · ${(r.tools_called || []).join(", ")}`));
-        card.appendChild(makeNode("div", "metric-caption", r.answer_preview));
-        grid.appendChild(card);
-      }
-      showToast(`Eval suite passed ${report.passed}/${report.total}`);
+      renderEvalCards(el("evalResults"), report.results, { isLive: false });
+      const liveTxt = report.live_host ? ` · Live ${report.live_host.passed}/${report.live_host.total}` : "";
+      showToast(`Regression ${report.passed}/${report.total}${liveTxt}`);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Run 8-Case Suite";
+      btn.textContent = "Run All (Live + 8 Snapshots)";
     }
   });
 

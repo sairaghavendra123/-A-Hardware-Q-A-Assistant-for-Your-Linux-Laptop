@@ -264,15 +264,31 @@
 
         <div id="evalTab" class="tab-panel">
           <div class="panel-inner">
-            <div class="section-head">
-              <div>
-                <h3>Virtual Laptop &amp; Adversarial Evaluation Suite</h3>
-                <p class="muted">Validates RAM slot math, soldered LPDDR blocks, D3cold protection, ARM64 Device Tree, Alpine sysfs, and abstentions.</p>
+            <section id="liveEvalSection" class="eval-block">
+              <div class="section-head">
+                <div>
+                  <h3>Live Machine Self-Check <span class="host-pill">Your Machine</span></h3>
+                  <p id="liveEvalSubtitle" class="muted">Runs live verification against your actual hardware (`live-macos` / `live-linux`) using zero-shell probes and the symbolic verifier.</p>
+                </div>
+                <button id="runLiveEvalBtn" class="btn-solid" type="button">Run Live Self-Check</button>
               </div>
-              <button id="runEvalBtn" class="btn-solid" type="button">Run 8-Case Suite</button>
-            </div>
-            <div id="evalSummary" class="eval-banner hidden"></div>
-            <div id="evalResults" class="eval-grid"></div>
+              <div id="liveEvalSummary" class="eval-banner hidden"></div>
+              <div id="liveEvalResults" class="eval-grid eval-grid-2"></div>
+            </section>
+
+            <hr class="section-divider">
+
+            <section class="eval-block">
+              <div class="section-head">
+                <div>
+                  <h3>Virtual Laptop &amp; Adversarial Regression Suite</h3>
+                  <p class="muted">Regression benchmark across 6 saved Linux snapshots (ThinkPad, Ultrabook, Optimus, ARM64, Alpine, Unprivileged) — separate from your Mac.</p>
+                </div>
+                <button id="runEvalBtn" class="btn-outline" type="button">Run All (Live + 8 Snapshots)</button>
+              </div>
+              <div id="evalSummary" class="eval-banner hidden"></div>
+              <div id="evalResults" class="eval-grid"></div>
+            </section>
           </div>
         </div>
       </section>

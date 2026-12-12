@@ -37,7 +37,7 @@ from hwqa.backend.live_macos import LiveMacOSBackend
 from hwqa.backend.protocol import SecurityBoundaryError, SystemBackend
 from hwqa.backend.snapshot import SnapshotReplayBackend
 from hwqa.config import ElevationPolicy, LLMConfig, PrivacyMode, RuntimeConfig
-from hwqa.eval.harness import run_eval_suite
+from hwqa.eval.harness import run_eval_suite, run_live_host_checks
 from hwqa.probes.quirks import UNOBSERVABLE_HARDWARE_CONSTRAINTS
 from hwqa.security.broker import CapabilityBroker
 from hwqa.security.elevation import ElevationManager
@@ -379,7 +379,19 @@ def create_app(
             if not studio.profiles_dir.is_dir():
                 raise HTTPException(status_code=404, detail="Profiles fixture directory missing")
             report = run_eval_suite(studio.profiles_dir)
+            if studio.live_profile_name() is not None:
+                report["live_host"] = run_live_host_checks()
             return JSONResponse(report)
+
+    @app.post("/api/eval/live")
+    def run_live_eval(
+        request: Request,
+        x_hwqa_token: str | None = Header(default=None),
+    ) -> JSONResponse:
+        _check_csrf_and_origin(request, x_hwqa_token, studio.csrf_token)
+        with studio.lock:
+            backend = studio._build_backend() if studio.config.snapshot_dir is None else None
+            return JSONResponse(run_live_host_checks(backend=backend))
 
     @app.get("/api/export")
     def export_report(fmt: Literal["markdown", "json"] = "markdown") -> Response:

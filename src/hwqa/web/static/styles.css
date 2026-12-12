@@ -1311,6 +1311,16 @@ html[data-theme="dark"] .ambient-wash {
   gap: 16px;
 }
 
+.eval-block {
+  margin-bottom: 18px;
+}
+
+.section-divider {
+  border: none;
+  border-top: 1px solid var(--border-hairline);
+  margin: 22px 0;
+}
+
 .eval-banner {
   margin-bottom: 14px;
   padding: 12px 16px;
@@ -1323,10 +1333,20 @@ html[data-theme="dark"] .ambient-wash {
   font-weight: 600;
 }
 
+.eval-banner.eval-banner-live {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--border-focus);
+}
+
 .eval-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
+}
+
+.eval-grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
 }
 
 .eval-card {
@@ -1336,6 +1356,10 @@ html[data-theme="dark"] .ambient-wash {
   padding: 14px;
   box-shadow: var(--shadow-sm);
   animation: cardEnter 0.3s ease-out;
+}
+
+.eval-card-live {
+  border-color: var(--border-focus);
 }
 
 .modal {

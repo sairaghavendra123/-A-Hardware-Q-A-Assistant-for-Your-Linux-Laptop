@@ -18,6 +18,7 @@ from hwqa.agent.tools import HardwareToolRegistry
 from hwqa.backend.live_macos import LiveMacOSBackend
 from hwqa.backend.protocol import CommandResult, SecurityBoundaryError
 from hwqa.config import ElevationPolicy, LLMConfig, PrivacyMode, RuntimeConfig
+from hwqa.eval.harness import run_live_host_checks
 from hwqa.probes.macos import (
     collect_macos_capabilities,
     collect_macos_cpu,
@@ -337,6 +338,10 @@ class TestMacOSProbes(unittest.TestCase):
         self.assertTrue(turn_pwr_net.verification.passed, msg=str(turn_pwr_net.verification.issues))
         self.assertIn("en0", turn_pwr_net.answer)
         self.assertIn("98.0%", turn_pwr_net.answer)
+
+        live_report = run_live_host_checks(backend=backend)
+        self.assertTrue(live_report["supported"])
+        self.assertEqual(live_report["passed"], live_report["total"], msg=str(live_report))
 
     def test_macos_sandbox_restricted_fallback(self) -> None:
         backend = _FakeMacOSBackend(_sample_mac_responses(sandbox_restricted=True))
