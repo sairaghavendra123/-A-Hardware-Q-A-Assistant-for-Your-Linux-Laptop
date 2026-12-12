@@ -35,6 +35,7 @@ class TestWebStudioUI(unittest.TestCase):
         m = re.search(r'<meta name="hwqa-csrf" content="([0-9a-f]+)">', html_resp.text)
         assert m is not None
         self.csrf = m.group(1)
+        self.assertNotIn(" style=", html_resp.text)
 
     def test_static_assets_served_and_csrf_enforced(self) -> None:
         css = self.client.get("/static/styles.css")
