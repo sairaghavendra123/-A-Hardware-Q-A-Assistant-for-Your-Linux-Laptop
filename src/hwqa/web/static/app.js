@@ -386,7 +386,9 @@
         ? isCloudHosted
           ? `CLOUD SERVER (VERCEL) · ${String(state.active_profile || "live").toUpperCase()}`
           : `REAL HOST · ${String(state.active_profile || "live").toUpperCase()}`
-        : `SNAPSHOT · ${state.active_profile}`;
+        : isCloudHosted
+          ? `CLOUD DEMO · ${state.active_profile}`
+          : `SNAPSHOT · ${state.active_profile}`;
     }
 
     const heroTitle = el("heroTitle");

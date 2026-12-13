@@ -231,14 +231,16 @@ def create_app(
     profiles_dir: Path | None = None,
 ) -> FastAPI:
     """Create the hardened FastAPI application for hwqa's local UI."""
-    use_live_default = sys.platform == "darwin" or sys.platform.startswith("linux")
+    base_profiles = profiles_dir or _DEFAULT_PROFILES_DIR
+    is_vercel = bool(os.environ.get("VERCEL"))
+    use_live_default = (sys.platform == "darwin" or sys.platform.startswith("linux")) and not is_vercel
     cfg = initial_config or RuntimeConfig(
         snapshot_dir=(
             None
             if use_live_default
             else (
-                _DEFAULT_PROFILES_DIR / "thinkpad_dual_sodimm"
-                if (_DEFAULT_PROFILES_DIR / "thinkpad_dual_sodimm").is_dir()
+                base_profiles / "thinkpad_dual_sodimm"
+                if (base_profiles / "thinkpad_dual_sodimm").is_dir()
                 else None
             )
         ),

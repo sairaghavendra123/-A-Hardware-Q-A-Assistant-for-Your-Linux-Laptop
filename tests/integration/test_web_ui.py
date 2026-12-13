@@ -175,6 +175,9 @@ class TestWebStudioUI(unittest.TestCase):
             app_a = create_app(profiles_dir=PROFILES)
             app_b = create_app(profiles_dir=PROFILES)
             self.assertEqual(app_a.state.studio.csrf_token, app_b.state.studio.csrf_token)
+            state_a = TestClient(app_a).get("/api/state").json()
+            self.assertTrue(state_a["is_cloud_hosted"])
+            self.assertEqual(state_a["active_profile"], "thinkpad_dual_sodimm")
 
 
 if __name__ == "__main__":
