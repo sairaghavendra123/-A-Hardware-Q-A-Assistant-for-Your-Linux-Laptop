@@ -1,0 +1,11 @@
+.git/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+debug.log
+*.log
+.DS_Store
+docs/assets/
+packaging/

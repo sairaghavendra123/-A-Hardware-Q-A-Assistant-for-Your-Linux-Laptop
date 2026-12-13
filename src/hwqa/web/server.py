@@ -9,6 +9,7 @@ Security invariants:
 
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import sys
@@ -16,6 +17,7 @@ import time
 from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
@@ -45,7 +47,36 @@ from hwqa.security.prompt_guard import PromptGuard
 from hwqa.security.redactor import PrivacyRedactor
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
-_DEFAULT_PROFILES_DIR = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "profiles"
+
+
+def _resolve_default_profiles_dir() -> Path:
+    for candidate in (
+        Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "profiles",
+        Path.cwd() / "tests" / "fixtures" / "profiles",
+        Path(__file__).resolve().parent / "profiles",
+    ):
+        if candidate.is_dir():
+            return candidate
+    return Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "profiles"
+
+
+_DEFAULT_PROFILES_DIR = _resolve_default_profiles_dir()
+
+
+def _derive_csrf_token() -> str:
+    secret = os.environ.get("HWQA_CSRF_SECRET")
+    if secret or os.environ.get("VERCEL"):
+        material = "|".join(
+            [
+                secret or "hwqa-vercel",
+                os.environ.get("VERCEL_DEPLOYMENT_ID", ""),
+                os.environ.get("VERCEL_PROJECT_ID", ""),
+                os.environ.get("VERCEL_GIT_COMMIT_SHA", ""),
+                os.environ.get("VERCEL_URL", ""),
+            ]
+        )
+        return hashlib.sha256(material.encode("utf-8")).hexdigest()[:48]
+    return secrets.token_hex(24)
 
 
 class ChatRequest(BaseModel):
@@ -69,8 +100,8 @@ class WebStudioState:
 
     def __init__(self, initial_config: RuntimeConfig, profiles_dir: Path | None = None) -> None:
         self.lock = Lock()
-        self.csrf_token = secrets.token_hex(24)
-        self.profiles_dir = (profiles_dir or _DEFAULT_PROFILES_DIR).resolve()
+        self.csrf_token = _derive_csrf_token()
+        self.profiles_dir = (profiles_dir or _resolve_default_profiles_dir()).resolve()
         self.config = initial_config.model_copy(deep=True)
         self.agent: HardwareAgent
         self.tools: HardwareToolRegistry
@@ -145,6 +176,7 @@ class WebStudioState:
             "is_live_host_supported": live_name is not None,
             "live_profile_name": live_name,
             "is_live_host": self.config.snapshot_dir is None,
+            "is_cloud_hosted": bool(os.environ.get("VERCEL")),
             "host_os": sys.platform,
             "provider": self.config.llm.provider,
             "model": (
@@ -175,12 +207,22 @@ def _check_csrf_and_origin(request: Request, token_header: str | None, expected_
         raise HTTPException(status_code=403, detail="Invalid or missing X-HWQA-Token")
     origin = request.headers.get("origin")
     if origin:
+        parsed = urlparse(origin)
         low = origin.lower()
-        if not (
+        req_host = (
+            (request.headers.get("x-forwarded-host") or request.headers.get("host") or "")
+            .split(",")[0]
+            .strip()
+            .lower()
+        )
+        origin_host = parsed.netloc.lower()
+        is_loopback = (
             low.startswith("http://127.0.0.1:")
             or low.startswith("http://localhost:")
             or low in {"http://127.0.0.1", "http://localhost"}
-        ):
+        )
+        is_same_host = bool(req_host and origin_host == req_host and parsed.scheme in {"http", "https"})
+        if not (is_loopback or is_same_host):
             raise HTTPException(status_code=403, detail=f"Cross-origin request rejected: {origin}")
 
 

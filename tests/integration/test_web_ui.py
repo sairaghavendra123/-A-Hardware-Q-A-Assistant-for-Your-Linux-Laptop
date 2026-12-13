@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
@@ -149,6 +151,30 @@ class TestWebStudioUI(unittest.TestCase):
         le_json = live_eval.json()
         if le_json["supported"]:
             self.assertEqual(le_json["passed"], le_json["total"], msg=json.dumps(le_json))
+
+    def test_vercel_entrypoint_and_same_origin_deployment_checks(self) -> None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import app as vercel_entry
+
+        self.assertIsNotNone(vercel_entry.app)
+
+        # Same-origin cloud deployment host is accepted while foreign Origin remains blocked.
+        ok_same_origin = self.client.post(
+            "/api/config",
+            headers={
+                "X-HWQA-Token": self.csrf,
+                "Origin": "https://linux-demo.vercel.app",
+                "X-Forwarded-Host": "linux-demo.vercel.app",
+            },
+            json={"show_citations": False},
+        )
+        self.assertEqual(ok_same_origin.status_code, 200)
+
+        with patch.dict(os.environ, {"VERCEL": "1", "VERCEL_DEPLOYMENT_ID": "dpl_test123"}):
+            app_a = create_app(profiles_dir=PROFILES)
+            app_b = create_app(profiles_dir=PROFILES)
+            self.assertEqual(app_a.state.studio.csrf_token, app_b.state.studio.csrf_token)
 
 
 if __name__ == "__main__":

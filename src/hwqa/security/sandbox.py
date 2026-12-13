@@ -135,12 +135,20 @@ def apply_child_isolation(
 
     import resource
 
-    resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
+    def _safe_setrlimit(limit_id: int, target: int) -> None:
+        try:
+            _, hard = resource.getrlimit(limit_id)
+            eff = target if hard == resource.RLIM_INFINITY else min(target, hard)
+            resource.setrlimit(limit_id, (eff, eff))
+        except (ValueError, OSError):
+            pass
+
+    _safe_setrlimit(resource.RLIMIT_CPU, cpu_seconds)
     # Some binaries (e.g., JVM/glibc locales) reserve virtual address space aggressively;
     # keep cap generous enough not to break lscpu/lsblk while blocking runaway leaks.
-    resource.setrlimit(resource.RLIMIT_AS, (mem_limit_bytes, mem_limit_bytes))
+    _safe_setrlimit(resource.RLIMIT_AS, mem_limit_bytes)
     if not allow_file_writes:
-        resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+        _safe_setrlimit(resource.RLIMIT_FSIZE, 0)
 
     if enable_landlock:
         _try_enable_landlock()

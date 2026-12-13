@@ -12,6 +12,8 @@ dependencies = [
     "pydantic>=2.7.0",
     "httpx>=0.27.0",
     "rich>=13.7.0",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.29.0",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +26,12 @@ hwqa = "hwqa.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"hwqa.web" = ["static/*"]
+
+[tool.vercel]
+entrypoint = "app:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -9,7 +9,9 @@
   let currentSnapshot = null;
   let liveEnabled = true;
   let isLiveHost = true;
+  let isCloudHosted = false;
   let liveTimer = null;
+  let livePollMs = 3000;
   const loadHistory = [];
 
   function makeNode(tag, className, text) {
@@ -121,8 +123,10 @@
     }
     if (liveEnabled) {
       pill.className = "live-pill live-on";
-      txt.textContent = "LIVE · 3s";
-      pill.title = "Streaming real machine telemetry every 3s (click to pause)";
+      txt.textContent = isCloudHosted ? "CLOUD · 15s" : "LIVE · 3s";
+      pill.title = isCloudHosted
+        ? "Streaming cloud Linux container telemetry every 15s (click to pause)"
+        : "Streaming real machine telemetry every 3s (click to pause)";
     } else {
       pill.className = "live-pill live-paused";
       txt.textContent = "PAUSED";
@@ -368,12 +372,20 @@
     profileSel.value = state.active_profile;
 
     isLiveHost = Boolean(state.is_live_host);
+    const nextCloud = Boolean(state.is_cloud_hosted);
+    if (nextCloud !== isCloudHosted) {
+      isCloudHosted = nextCloud;
+      livePollMs = isCloudHosted ? 15000 : 3000;
+      startLivePolling();
+    }
     updateLiveBadge();
 
     const hostModeBadge = el("hostModeBadge");
     if (hostModeBadge) {
       hostModeBadge.textContent = isLiveHost
-        ? `REAL HOST · ${String(state.active_profile || "live").toUpperCase()}`
+        ? isCloudHosted
+          ? `CLOUD SERVER (VERCEL) · ${String(state.active_profile || "live").toUpperCase()}`
+          : `REAL HOST · ${String(state.active_profile || "live").toUpperCase()}`
         : `SNAPSHOT · ${state.active_profile}`;
     }
 
@@ -675,7 +687,7 @@
 
   function startLivePolling() {
     if (liveTimer) clearInterval(liveTimer);
-    liveTimer = setInterval(pollLiveTelemetry, 3000);
+    liveTimer = setInterval(pollLiveTelemetry, livePollMs);
   }
 
   let liveEvalBootstrapped = false;
